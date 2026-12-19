@@ -38,26 +38,24 @@ jobs:
           mkdir -p appsrc
           unzip -o "$ZIP_FILE" -d appsrc
 
+      
       - name: Fix Java and Kotlin versions
         working-directory: appsrc
         run: |
-          find . -name "*.gradle.kts" -type f -exec sed -i \
-          -e 's/VERSION_1_8/VERSION_17/g' \
-          -e 's/JVM_1_8/JVM_17/g' \
-          -e 's/jvmTarget = "1.8"/jvmTarget = "17"/g' \
-          {} +
+          python3 - <<'PY'
+          from pathlib import Path
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+          for p in Path('.').rglob('*.gradle.kts'):
+              s = p.read_text()
+              s = s.replace('VERSION_1_8', 'VERSION_17')
+              s = s.replace('JVM_1_8', 'JVM_17')
+              s = s.replace('jvmTarget = "1.8"', 'jvmTarget = "17"')
+              p.write_text(s)
 
-      - name: Build APK
-        working-directory: appsrc
-        run: gradle assembleDebug
+          for p in Path('.').rglob('*.gradle'):
+              s = p.read_text()
+              s = s.replace('VERSION_1_8', 'VERSION_17')
+              p.write_text(s)
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: SmartBudget5020-APK
-          path: appsrc/app/build/outputs/apk/debug/app-debug.apk
+          print("Java/Kotlin version correction completed")
+          PY
