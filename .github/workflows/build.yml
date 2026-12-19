@@ -1,65 +1,55 @@
 name: Build Android APK
 
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - '**.zip'
-      - '.github/workflows/build.yml'
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK packages
-        run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Find and Extract Project ZIP
+      - name: Find and Extract ZIP
         run: |
           ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Project ZIP file not found"
-            exit 1
-          fi
+          test -n "$ZIP_FILE"
           mkdir -p appsrc
           unzip -o "$ZIP_FILE" -d appsrc
 
-      
       - name: Fix Java and Kotlin versions
         working-directory: appsrc
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
           for p in Path('.').rglob('*.gradle.kts'):
               s = p.read_text()
               s = s.replace('VERSION_1_8', 'VERSION_17')
               s = s.replace('JVM_1_8', 'JVM_17')
               s = s.replace('jvmTarget = "1.8"', 'jvmTarget = "17"')
               p.write_text(s)
-
-          for p in Path('.').rglob('*.gradle'):
-              s = p.read_text()
-              s = s.replace('VERSION_1_8', 'VERSION_17')
-              p.write_text(s)
-
-          print("Java/Kotlin version correction completed")
           PY
-  - name: Build APK
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
         working-directory: appsrc
         run: gradle assembleDebug
 
@@ -67,5 +57,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SmartBudget5020-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-پھر Commit
+          path: appsrc/app/build/outputs/apk/debug/app-debug.apk
